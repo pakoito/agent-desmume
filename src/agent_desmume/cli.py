@@ -297,12 +297,41 @@ def cmd_stop(session, ns):
     return {"ok": True, "result": stop_daemon(session)}
 
 
+# Bundled agent guides. Keep in sync with cli-rs/src/skills.rs.
+SKILLS = {
+    "core": "Quick start, batch, workflows, memory map, limitations. Read this first.",
+    "reference": "Every verb, argument, and error field.",
+}
+
+
+def skill_text(name: str) -> str:
+    return (Path(__file__).parent / "skill_data" / f"{name}.md").read_text(encoding="utf-8")
+
+
+def cmd_skills(session, ns):
+    """Print bundled guides. Local only: does not start the daemon."""
+    if ns.skills_action == "get":
+        names = list(dict.fromkeys(ns.names + (["reference"] if ns.full else [])))
+        skills = [{"name": n, "content": skill_text(n)} for n in names]
+        text = "\n".join(s["content"] for s in skills)
+    else:
+        skills = [{"name": n, "description": d} for n, d in SKILLS.items()]
+        text = "".join(f"{n:<11}{d}\n" for n, d in SKILLS.items())
+    if not ns.json:
+        sys.stdout.write(text)
+        sys.exit(0)
+    return {"ok": True, "result": {"skills": skills}}
+
+
 # ── argparse plumbing ────────────────────────────────────────────────────────
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="agent-desmume",
-        description="Headless DeSmuME daemon client [Python]",
+        description="Headless DeSmuME daemon client [Python]\n\n"
+                    "Start here (for AI agents):\n"
+                    "  agent-desmume skills get core",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("--session", default=os.environ.get("AGENT_DESMUME_SESSION", "default"))
     p.add_argument("--json", action="store_true", help="Emit raw JSON response")
@@ -434,6 +463,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_gpu)
 
     s = sub.add_parser("batch"); s.add_argument("file", help="JSON file (or '-' for stdin)"); s.set_defaults(fn=cmd_batch)
+
+    s = sub.add_parser("skills", help="Print the bundled agent guides (start with: skills get core)")
+    s.set_defaults(fn=cmd_skills)
+    ssub = s.add_subparsers(dest="skills_action")
+    ssub.add_parser("list", help="List the guides (default)")
+    sa = ssub.add_parser("get", help="Print one or more guides")
+    sa.add_argument("names", nargs="+", choices=list(SKILLS), metavar="name",
+                    help="Guide name: " + ", ".join(SKILLS))
+    sa.add_argument("--full", action="store_true", help="Also print the reference guide")
 
     return p
 

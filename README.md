@@ -37,6 +37,8 @@ ln -s "$(pwd)/cli-rs/target/release/agent-desmume" ~/.local/bin/agent-desmume
 
 The Rust binary speaks the exact same wire protocol and verb surface as the Python CLI, and auto-spawns `agent-desmume-daemon` from `$PATH` just like the Python one does. Set `AGENT_DESMUME_DAEMON_CMD` to override the daemon command if you need to (e.g. a custom wrapper).
 
+**After each `git pull`, run `cargo build` again.** The Rust binary embeds the agent guide, so an old binary prints an old guide.
+
 If you'd rather stay all-Python, just symlink `.venv/bin/agent-desmume` into `~/.local/bin/` instead.
 
 Register the skill with Claude Code (optional, lets agents discover the tool automatically):
@@ -63,7 +65,18 @@ agent-desmume stop
 
 Everything responds in JSON with `--json`. The daemon auto-spawns on first call and stays alive across invocations — boot once, then drive it.
 
-See [`SKILL.md`](SKILL.md) for the complete verb reference, NDS memory map, common workflows (find-a-string, watchpoint-the-writer, code breakpoints, TAS movies, GPU layer isolation), and limitations.
+### Guide for agents
+
+The CLI contains its own usage guide. Agents must read it before they use the tool:
+
+```bash
+agent-desmume skills list              # list the guides
+agent-desmume skills get core          # quick start, batch, workflows, NDS memory map, limitations
+agent-desmume skills get reference     # every verb, argument, and error field
+agent-desmume skills get core --full   # both guides in one output
+```
+
+The source files are [`core.md`](src/agent_desmume/skill_data/core.md) and [`reference.md`](src/agent_desmume/skill_data/reference.md). [`SKILL.md`](SKILL.md) is a stub that points to these commands.
 
 ## What it can do
 
@@ -85,7 +98,7 @@ See [`SKILL.md`](SKILL.md) for the complete verb reference, NDS memory map, comm
 - **Realtime playback.** Each call to `step` is synchronous frame stepping — fine for agents and CI, not for humans watching live.
 - **Jump-to-PC.** Writing the PC register does not redirect execution — the value lands in `r15` but ARM's prefetched `next_instruction` runs on the next step. Would need py-desmume to also expose `desmume_memory_set_next_instruction`.
 
-See `SKILL.md` for the full list.
+See [`core.md`](src/agent_desmume/skill_data/core.md) for the full list.
 
 ## Architecture
 
@@ -105,6 +118,16 @@ The dependency chain is two patched forks pinned by `pyproject.toml`:
   - Three extra C exports cherry-picked from SkyTemple's downstream: `desmume_close`, `desmume_backup_import_file`, `desmume_backup_export_file` (needed by py-desmume's Python wrapper).
 
 The published py-desmume 0.0.9 wheel on PyPI ships DeSmuME 0.9.12 without `HAVE_LIBZ`, so this project does **not** install cleanly from PyPI alone.
+
+## Project layout (for maintenance)
+
+- `src/agent_desmume/daemon.py` — Unix-socket JSON server wrapping `py-desmume`. Holds the `RichError` class and per-format inspection helpers (`_inspect_rom_file`, `_inspect_savestate_file`, `_inspect_battery_file`, `_inspect_movie_file`, `_inspect_output_path`).
+- `src/agent_desmume/cli.py` — CLI client; auto-spawns the daemon on first call.
+- `pyproject.toml` — entry points + the git+url py-desmume dependency. Points at `pakoito/py-desmume@0.9.13-agent-desmume`, which pins `desmume_src` to `pakoito/desmume@0.9.13-agent-desmume` (upstream 0.9.13 + `-DHAVE_LIBZ` + `-D_GNU_SOURCE` + the three `desmume_close`/backup interface exports).
+- `cli-rs/` — Rust CLI client. It has the same commands as `cli.py`.
+- `src/agent_desmume/skill_data/` — the agent guides that `skills get` prints. Python ships them as package data. Rust embeds them at build time.
+- `SKILL.md` — discovery stub that points to `skills get core`. Symlink it into `~/.claude/skills/agent-desmume/` to register with Claude Code.
+- State per session lives under `$XDG_RUNTIME_DIR/agent-desmume/<session>/` (or `~/.cache/agent-desmume/<session>/`): socket + pid + daemon.log.
 
 ## License
 

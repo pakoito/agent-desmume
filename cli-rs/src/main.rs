@@ -7,11 +7,13 @@ mod addr;
 mod args;
 mod daemon;
 mod format;
+mod skills;
 mod wire;
 
 use anyhow::{anyhow, bail, Context, Result};
 use clap::Parser;
 use serde_json::{json, Value};
+use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -214,6 +216,7 @@ fn build_request(cli: &Cli) -> Result<Dispatch> {
 
         Cmd::Start { rom } => Local(LocalDispatch::Start { rom: rom.clone() }),
         Cmd::Stop => Local(LocalDispatch::Stop),
+        Cmd::Skills { .. } => unreachable!("handled in main"),
     };
     Ok(r)
 }
@@ -264,6 +267,15 @@ fn run(cli: Cli) -> Result<Value> {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let as_json = cli.json;
+    if let Cmd::Skills { action } = &cli.cmd {
+        let (text, resp) = skills::render(action.as_ref());
+        if as_json {
+            return ExitCode::from(format::emit(&resp, true) as u8);
+        }
+        // Ignore write errors so `skills get core | head` does not panic.
+        let _ = std::io::stdout().write_all(text.as_bytes());
+        return ExitCode::SUCCESS;
+    }
     match run(cli) {
         Ok(resp) => ExitCode::from(format::emit(&resp, as_json) as u8),
         Err(e) => {

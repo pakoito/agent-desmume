@@ -26,3 +26,6 @@ agent-desmume-daemon = "agent_desmume.daemon:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+agent_desmume = ["skill_data/*.md"]

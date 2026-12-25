@@ -11,7 +11,7 @@ use std::path::PathBuf;
 #[command(
     name = "agent-desmume",
     version,
-    about = "Headless DeSmuME daemon client [Rust]"
+    about = "Headless DeSmuME daemon client [Rust]\n\nStart here (for AI agents):\n  agent-desmume skills get core"
 )]
 pub struct Cli {
     /// Session name (state-dir bucket). Default "default".
@@ -166,6 +166,32 @@ pub enum Cmd {
         /// JSON file path, or "-" for stdin.
         file: String,
     },
+
+    /// Print the bundled agent guides (start with: skills get core).
+    Skills {
+        #[command(subcommand)]
+        action: Option<SkillsAction>,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum SkillsAction {
+    /// List the guides (default).
+    List,
+    /// Print one or more guides.
+    Get {
+        #[arg(value_enum, required = true)]
+        names: Vec<Skill>,
+        /// Also print the reference guide.
+        #[arg(long)]
+        full: bool,
+    },
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Skill {
+    Core,
+    Reference,
 }
 
 #[derive(Subcommand, Debug)]
