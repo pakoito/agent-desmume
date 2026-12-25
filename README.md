@@ -84,7 +84,7 @@ The source files are [`core.md`](src/agent_desmume/skill_data/core.md) and [`ref
 - Top / bottom / both-screen PNG screenshots, optional touch-coord ruler overlay (`--overlay`).
 - Buttons, touch (normalized 0–1 or integer pixel coords with `--pixels`), lid open/close.
 - Savestate slots and file-backed savestates.
-- Battery save (.sav/.dsv/.duc/.dss) import and export — auto-discovered next to the ROM if named `<rom-basename>.dsv`.
+- Battery save (.sav/.dsv/.duc/.dss) import and export — auto-discovered next to the ROM if named `<rom-basename>.dsv` or `<rom-basename>.sav` (`.dsv` is tried first).
 - Read / write any DS memory address; read NUL-terminated strings with arbitrary codecs.
 - ARM9 + ARM7 register read/write.
 - Code breakpoints (`break add ADDR`) and memory watchpoints (`watch add ADDR --mode read|write`) with synchronous early-halt on hit. Each hit records the PC, THUMB flag and registers of the instruction that fired it.
@@ -94,7 +94,7 @@ The source files are [`core.md`](src/agent_desmume/skill_data/core.md) and [`ref
 
 ## What it can't do (yet)
 
-- **Microphone input.** Mic-required scenes can't be passed. The underlying `libdesmume.so` C ABI doesn't export the mic functions; adding them would require a patch to `py-desmume`'s vendored DeSmuME and a wheel rebuild.
+- **Microphone input.** Mic-required scenes can't be passed. The `mic on|off` command exists, but it is only a stub and sends no input to the game. The underlying `libdesmume.so` C ABI doesn't export the mic functions; adding them would require a patch to `py-desmume`'s vendored DeSmuME and a wheel rebuild.
 - **Realtime playback.** Each call to `step` is synchronous frame stepping — fine for agents and CI, not for humans watching live.
 - **Jump-to-PC.** Writing the PC register does not redirect execution — the value lands in `r15` but ARM's prefetched `next_instruction` runs on the next step. Would need py-desmume to also expose `desmume_memory_set_next_instruction`.
 
